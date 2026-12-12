@@ -333,7 +333,7 @@ function sheetView(){
   <div class="hint" style="margin:-6px 0 10px">Geber: ${esc(g.players[r.dealer])}${sit.length?' · pausiert: '+sit.map(i=>esc(g.players[i])).join(', '):''}</div>
   <div class="card"><h2>Spiel</h2><div class="chips">${allowed(g,r.type).map(k=>`<div class="chip ${r.type===k?'on':''}" data-act="rtype" data-v="${k}">${TYPES[k]}</div>`).join('')}</div></div>
   <div class="card"><h2>${isR?(r.durch?'Gewinner (Durchmarsch)':'Verlierer'):'Spieler'}</h2><div class="chips">${act.map(i=>chip(i,r.player===i,'rplayer')).join('')}</div></div>
-  ${isR?`<div class="card"><h2>Durchmarsch</h2><div class="seg"><div class="chip ${r.durch?'on':''}" data-act="rdurch">Durchmarsch (alle Stiche)</div></div><div class="hint">Der Gewinner bekommt von jedem Mitspieler den Ramsch-Betrag, statt dass ein Verlierer zahlt.</div></div>`:''}
+  ${isR?`<div class="card"><h2>Durchmarsch</h2><div class="seg"><div class="chip ${r.durch?'on':''}" data-act="rdurch">Durchmarsch</div></div><div class="hint">Der Gewinner bekommt von jedem Mitspieler den Ramsch-Betrag, statt dass ein Verlierer zahlt.</div></div>`:''}
   ${isSau?`<div class="card"><h2>Mitspieler</h2><div class="chips">${act.map(i=>chip(i,r.partner===i,'rpartner',i===r.player?'off':'')).join('')}</div></div>`:''}
   ${isR?'':`<div class="card"><h2>Ergebnis</h2><div class="seg"><div class="chip ${r.won?'on':''}" data-act="rwon" data-v="1">Gewonnen</div><div class="chip ${!r.won?'on':''}" data-act="rwon" data-v="0">Verloren</div></div>
   ${r.tout?'':`<div style="height:10px"></div><div class="seg">${[['','Normal'],['schneider','Schneider'],['schwarz','Schwarz']].map(([k,l])=>`<div class="chip ${r.sch===k?'on':''}" data-act="rsch" data-v="${k}">${l}</div>`).join('')}</div>`}
