@@ -25,7 +25,8 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 body{padding-bottom:env(safe-area-inset-bottom)}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px}
 header{background:var(--green);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20}
 header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header button{width:40px;height:40px;padding:0;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:12px;transition:background .15s,transform .1s}
@@ -100,9 +101,9 @@ th.gone{opacity:.5}
 .pl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .pl span{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:14px}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
-.sheet h3{margin:0 0 12px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
-.sheet h3 button{background:none;border:0;font-size:26px;color:var(--mute)}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:calc(100% - 16px - env(safe-area-inset-top));overflow:auto;overscroll-behavior:contain;border-radius:20px 20px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.sheet h3{position:sticky;top:-16px;z-index:2;background:var(--bg);padding:12px 0 8px;margin:-16px 0 4px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+.sheet h3 button{background:none;border:0;font-size:30px;line-height:1;min-width:44px;min-height:44px;color:var(--mute)}
 .step{display:flex;align-items:center;gap:12px}
 .step button{width:48px;height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:24px;font-weight:700}
 .step b{font-size:24px;min-width:34px;text-align:center}
@@ -215,10 +216,15 @@ function totals(g){
 // ---------- Render ----------
 function render(){
   const app=$('#app');
+  const oldSheet=app.querySelector('.sheet');
+  const keepY=window.scrollY,keepS=oldSheet?oldSheet.scrollTop:0,keepK=ui.sheet?ui.sheet.kind:null;
   if(ui.view==='home')app.innerHTML=homeView();
   else if(ui.view==='setup')app.innerHTML=setupView();
   else app.innerHTML=gameView();
   if(ui.sheet)app.insertAdjacentHTML('beforeend',sheetView());
+  if(window.scrollY!==keepY)window.scrollTo(0,keepY);
+  const ns=app.querySelector('.sheet');
+  if(ns&&oldSheet&&keepK===ui.sheet.kind)ns.scrollTop=keepS;
 }
 
 function homeView(){
