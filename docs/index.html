@@ -236,6 +236,9 @@ function homeView(){
     <div><b>${esc(gname(g))}</b><small>${g.name&&g.name.trim()?esc(g.seats.map(i=>g.players[i]).join(', '))+' · ':''}${new Date(g.created).toLocaleDateString('de-DE')} · ${roundCount(g)} Runden</small></div><span>›</span></div>`).join(''):'<div class="empty">Noch keine Spiele.</div>'}</div>
   <div class="card"><h2>Sicherung</h2><button class="btn sec" data-act="backup">Backup exportieren (JSON)</button><button class="btn sec" data-act="import">Backup importieren</button>
     <input type="file" id="bkfile" accept=".json,application/json" hidden><div class="hint">Sichert alle Spiele in einer Datei, zum Beispiel zum Umzug auf ein anderes Gerät. Demo-Spiele sind nicht enthalten.</div></div>
+  <div class="card"><h2>KI-Zugang</h2>${typeof window.claude!=='undefined'?'<div class="hint" style="margin:0">In dieser Version ist die KI bereits eingebunden.</div>':`<input type="password" id="aikey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${aiKey()?'Key gespeichert (••••'+esc(aiKey().slice(-4))+')':'Anthropic-API-Key (sk-ant-…)'}" style="width:100%;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);margin-bottom:8px">
+    <button class="btn sec" data-act="aikeysave">Key speichern</button>${aiKey()?'<button class="btn sec" data-act="aikeydel">Key entfernen</button>':''}
+    <div class="hint">Für die KI-Zusammenfassung. Der Key bleibt nur auf diesem Gerät (Browserspeicher) und wird ausschließlich an die Anthropic-API gesendet. Die Nutzung kostet ein paar Cent und wird über deinen Key abgerechnet.</div>`}</div>
   ${db.games.some(x=>x.demo)?'<div class="card"><h2>Testdaten</h2><button class="btn danger" data-act="democlear">Demo-Daten entfernen</button></div>':''}</main>`;
 }
 
@@ -297,7 +300,7 @@ function gameView(){
   }
   const rows=items.reverse().join('');
   const has=g.rounds.length||g.log.length;
-  return `<header>${ib('home','back','Zurück')}<h1>${esc(gname(g))}</h1>${typeof window.claude!=='undefined'?ib('ai','ai','KI-Zusammenfassung','ai'):''}${ib('chart','chart','Diagramm')}${ib('menu','set','Einstellungen')}</header>
+  return `<header>${ib('home','back','Zurück')}<h1>${esc(gname(g))}</h1>${ib('ai','ai','KI-Zusammenfassung','ai')}${ib('chart','chart','Diagramm')}${ib('menu','set','Einstellungen')}</header>
   ${score}<main style="padding-top:6px">
   ${gone.length?`<div class="card" style="padding:8px 12px"><div class="gone-row"><span>Nicht am Tisch:</span>${gone.map(i=>`<span>${esc(g.players[i])} <b class="${cls(tot[i])}">${fmtS(tot[i])||'0,00'}</b></span>`).join('')}</div></div>`:''}
   <div class="card tw" style="padding:6px 10px">${has?`<table style="${nc>6?'min-width:'+(nc*64+40)+'px':''}"><thead><tr><th></th>${g.players.map((p,i)=>`<th class="${seats.includes(i)?'':'gone'}">${esc(p)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">Noch keine Runde.<br>Geber: <b>'+esc(g.players[dl])+'</b></div>'}</div>
@@ -506,6 +509,32 @@ function aiPrompt(g){
 Spieldaten:
 ${gameFacts(g)}`;
 }
+const AIKEY='schafkopf-aikey';
+function aiKey(){try{return localStorage.getItem(AIKEY)||''}catch(e){return ''}}
+async function aiDirect(s,prompt,signal){
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':aiKey(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:1024,stream:true,messages:[{role:'user',content:prompt}]})});
+  if(!res.ok){
+    let m='';try{m=(await res.json()).error.message}catch(e){}
+    const err=new Error(res.status===401?'Der API-Key wurde abgelehnt. Bitte prüfen.':res.status===429?'Gerade zu viele Anfragen – bitte gleich nochmal probieren.':(m||'Fehler '+res.status));throw err;
+  }
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='',text='';
+  for(;;){
+    const {done,value}=await rd.read();if(done)break;
+    buf+=dec.decode(value,{stream:true});
+    let i;
+    while((i=buf.indexOf('\n'))>=0){
+      const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+      if(!line.startsWith('data:'))continue;
+      try{const j=JSON.parse(line.slice(5));
+        if(j.type==='content_block_delta'&&j.delta&&j.delta.text){text+=j.delta.text;
+          if(ui.sheet===s){s.text=text;const el=$('#aitext');if(el){el.textContent=text;el.classList.remove('aiwait')}}}
+        else if(j.type==='error')throw new Error((j.error&&j.error.message)||'Fehler');
+      }catch(e){if(e instanceof SyntaxError)continue;throw e}
+    }
+  }
+  return {text};
+}
 async function aiRun(g){
   const s=ui.sheet;
   if(aiCtl)aiCtl.abort();
@@ -515,12 +544,12 @@ async function aiRun(g){
   let sample=null;
   try{sample=window.claude&&await window.claude.use('sample')}catch(e){}
   if(ui.sheet!==s)return;
-  if(!sample){s.status='na';render();return}
+  if(!sample&&!aiKey()){s.status='nokey';render();return}
   try{
-    const res=await sample(aiPrompt(g),{signal:ctl.signal,cache:false,onText:({text})=>{
+    const res=sample?await sample(aiPrompt(g),{signal:ctl.signal,cache:false,onText:({text})=>{
       if(ui.sheet!==s)return;
       s.text=text;const el=$('#aitext');if(el){el.textContent=text;el.classList.remove('aiwait')}
-    }});
+    }}):await aiDirect(s,aiPrompt(g),ctl.signal);
     if(ui.sheet===s){s.text=res.text;s.status='done';render()}
   }catch(e){
     if(ctl.signal.aborted||ui.sheet!==s)return;
@@ -531,7 +560,7 @@ async function aiRun(g){
 function aiSheet(s){
   const head='<div class="overlay" data-act="closeov"><div class="sheet"><h3>KI-Zusammenfassung <button data-act="close">×</button></h3>';
   let body;
-  if(s.status==='na')body='<div class="card">Die KI-Zusammenfassung ist in dieser Version nicht verfügbar.</div>';
+  if(s.status==='nokey')body='<div class="card">Für die KI-Zusammenfassung brauchst du einen Anthropic-API-Key. Trag ihn auf der Startseite unter „KI-Zugang“ ein.</div>';
   else if(s.status==='error')body=`<div class="card">${esc(s.err||'Fehler')}</div><button class="btn" data-act="airetry">Nochmal versuchen</button>`;
   else if(s.status==='empty')body='<div class="card empty">Noch keine Runden – da gibt es nix zu lästern.</div>';
   else body=`<div class="card"><div id="aitext" class="aitext ${s.text?'':'aiwait'}">${s.text?esc(s.text):'Der Stammtisch-Reporter zählt nach und spitzt den Bleistift …'}</div></div>
@@ -660,6 +689,8 @@ document.addEventListener('click',e=>{
       if(!g.rounds.some(r=>r.type!=='skip')){ui.sheet.status='empty';break}
       aiRun(g);return;
     case 'airetry':aiRun(g);return;
+    case 'aikeysave':{const v=($('#aikey').value||'').trim();if(!v){toast('Bitte einen Key eintragen');return}try{localStorage.setItem(AIKEY,v)}catch(e){}toast('Key gespeichert');break}
+    case 'aikeydel':try{localStorage.removeItem(AIKEY)}catch(e){}toast('Key entfernt');break;
     case 'aicopy':
       try{navigator.clipboard.writeText(s.text).then(()=>{s.copied=true;render()},()=>{})}catch(e){}
       return;

@@ -1,6 +1,6 @@
 // Service Worker: macht die App offline nutzbar.
 // Bei Änderungen an der App die Versionsnummer erhöhen, damit alte Caches verworfen werden.
-const VERSION = 'schafkopf-v2';
+const VERSION = 'schafkopf-v3';
 const ASSETS = [
   './',
   './index.html',
