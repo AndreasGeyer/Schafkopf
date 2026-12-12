@@ -202,7 +202,7 @@ function deltas(g,r){
     return d;
   }
   const v=value(g,r),s=r.won?1:-1,act=active(r);
-  if(r.type==='ramsch')act.forEach(i=>d[i]=i===r.player?-3*v:v);
+  if(r.type==='ramsch')act.forEach(i=>d[i]=r.durch?(i===r.player?3*v:-v):(i===r.player?-3*v:v));
   else if(r.type==='sau')act.forEach(i=>d[i]=(i===r.player||i===r.partner)?s*v:-s*v);
   else act.forEach(i=>d[i]=i===r.player?s*3*v:-s*v);
   return d;
@@ -243,7 +243,7 @@ function tarifFields(t){
   const f=(id,l,v)=>`<div><label class="f">${l}</label><input type="text" inputmode="decimal" id="t_${id}" value="${(v/100).toFixed(2).replace('.',',')}"></div>`;
   return `<div class="grid2">${f('sau','Sauspiel (€)',t.sau)}${f('solo','Solo / Wenz (€)',t.solo)}
   ${f('ramsch','Ramsch (€)',t.ramsch==null?10:t.ramsch)}${f('lauf','Laufende je (€)',t.lauf)}${f('schneider','Schneider +(€)',t.schneider)}${f('schwarz','Schwarz +(€)',t.schwarz)}</div>
-  <div class="hint">Schwarz zählt zusätzlich zu Schneider. Solo-Arten: Spieler erhält bzw. zahlt das Dreifache, Tout verdoppelt. Ramsch: Verlierer zahlt jedem den Betrag. „Vergeben“ kostet den Geber den Sauspiel-Tarif an jeden Mitspieler.</div>`;
+  <div class="hint">Schwarz zählt zusätzlich zu Schneider. Solo-Arten: Spieler erhält bzw. zahlt das Dreifache, Tout verdoppelt. Ramsch: Verlierer zahlt jedem den Betrag, bei Durchmarsch zahlt jeder dem Gewinner den Betrag. „Vergeben“ kostet den Geber den Sauspiel-Tarif an jeden Mitspieler.</div>`;
 }
 function readTarif(){
   const g=id=>parseEur($('#t_'+id).value);
@@ -282,7 +282,7 @@ function gameView(){
     const who=r.type==='sau'?`${esc(g.players[r.player])} + ${esc(g.players[r.partner])}`:esc(g.players[r.player]);
     const extra=[r.sch==='schneider'?'Schneider':r.sch==='schwarz'?'Schwarz':'',r.lauf?r.lauf+' Lfd.':'',r.mult?'×'+Math.pow(2,r.mult):''].filter(Boolean).join(' · ');
     const line=r.type==='vergeben'?`Vergeben · Geber ${esc(g.players[r.dealer])} zahlt`
-      :r.type==='ramsch'?`Ramsch · ${who} verloren${extra?' · '+extra:''}`
+      :r.type==='ramsch'?`Ramsch · ${who} ${r.durch?'Durchmarsch':'verloren'}${extra?' · '+extra:''}`
       :`${TYPES[r.type]}${r.tout?' Tout':''} · ${who} ${r.won?'gewonnen':'verloren'}${extra?' · '+extra:''}`;
     const note=r.note&&r.note.trim()?`<div class="rn">📝 ${esc(r.note.trim())}</div>`:'';
     const sitr=sitting(r.seats,r.dealer);
@@ -332,7 +332,8 @@ function sheetView(){
   <h3>${s.idx!=null?'Runde '+roundNo(g,s.idx)+' bearbeiten':'Runde '+roundNo(g,g.rounds.length)} <button data-act="close">×</button></h3>
   <div class="hint" style="margin:-6px 0 10px">Geber: ${esc(g.players[r.dealer])}${sit.length?' · pausiert: '+sit.map(i=>esc(g.players[i])).join(', '):''}</div>
   <div class="card"><h2>Spiel</h2><div class="chips">${allowed(g,r.type).map(k=>`<div class="chip ${r.type===k?'on':''}" data-act="rtype" data-v="${k}">${TYPES[k]}</div>`).join('')}</div></div>
-  <div class="card"><h2>${isR?'Verlierer':'Spieler'}</h2><div class="chips">${act.map(i=>chip(i,r.player===i,'rplayer')).join('')}</div></div>
+  <div class="card"><h2>${isR?(r.durch?'Gewinner (Durchmarsch)':'Verlierer'):'Spieler'}</h2><div class="chips">${act.map(i=>chip(i,r.player===i,'rplayer')).join('')}</div></div>
+  ${isR?`<div class="card"><h2>Durchmarsch</h2><div class="seg"><div class="chip ${r.durch?'on':''}" data-act="rdurch">Durchmarsch</div></div><div class="hint">Der Gewinner bekommt von jedem Mitspieler den Ramsch-Betrag, statt dass ein Verlierer zahlt.</div></div>`:''}
   ${isSau?`<div class="card"><h2>Mitspieler</h2><div class="chips">${act.map(i=>chip(i,r.partner===i,'rpartner',i===r.player?'off':'')).join('')}</div></div>`:''}
   ${isR?'':`<div class="card"><h2>Ergebnis</h2><div class="seg"><div class="chip ${r.won?'on':''}" data-act="rwon" data-v="1">Gewonnen</div><div class="chip ${!r.won?'on':''}" data-act="rwon" data-v="0">Verloren</div></div>
   ${r.tout?'':`<div style="height:10px"></div><div class="seg">${[['','Normal'],['schneider','Schneider'],['schwarz','Schwarz']].map(([k,l])=>`<div class="chip ${r.sch===k?'on':''}" data-act="rsch" data-v="${k}">${l}</div>`).join('')}</div>`}
@@ -381,7 +382,7 @@ function gameCsv(g){
     const cells=g.players.map((_,i)=>r.seats.includes(i)&&!sitR.includes(i)?num(r.d[i]||0):'');
     if(r.type==='skip'){rows.push(['',txt(P(r.dealer)),'Übersprungen','','','','','','','','',...cells]);continue}
     if(r.type==='vergeben'){rows.push([roundNo(g,k),txt(P(r.dealer)),'Vergeben',txt(P(r.dealer)),'','verloren','','','','','',...cells]);continue}
-    const res=r.type==='ramsch'?'verloren':(r.won?'gewonnen':'verloren');
+    const res=r.type==='ramsch'?(r.durch?'Durchmarsch':'verloren'):(r.won?'gewonnen':'verloren');
     rows.push([roundNo(g,k),txt(P(r.dealer)),TYPES[r.type],txt(P(r.player)),r.partner!=null?txt(P(r.partner)):'',res,r.sch==='schneider'?'Schneider':r.sch==='schwarz'?'Schwarz':'',r.lauf||0,Math.pow(2,r.mult||0),r.tout?'ja':'',txt(r.note||''),...cells]);
   }
   rows.push(['','','Summe','','','','','','','','',...tot.map(num)]);
@@ -482,7 +483,7 @@ function gameFacts(g){
     if(r.type==='sau'&&r.partner!=null)st[r.partner].m++;
   });
   const verg=g.players.map(()=>0),ram=g.players.map(()=>0);
-  g.rounds.forEach(r=>{if(r.type==='vergeben')verg[r.dealer]++;if(r.type==='ramsch'&&r.player!=null)ram[r.player]++});
+  g.rounds.forEach(r=>{if(r.type==='vergeben')verg[r.dealer]++;if(r.type==='ramsch'&&r.player!=null&&!r.durch)ram[r.player]++});
   L.push('Spieler und Endstand: '+g.players.map((p,i)=>p+' '+(fmtS(tot[i])||'0,00')+' €'+(g.seats.includes(i)?'':' (nicht mehr am Tisch)')).join('; '));
   L.push('Statistik: '+g.players.map((p,i)=>`${p}: ${st[i].s} Spiele selbst angesagt (${st[i].w} gewonnen, ${st[i].v} verloren), ${st[i].m}x Mitspieler beim Sauspiel${st[i].tout?', '+st[i].tout+' Tout':''}${verg[i]?', '+verg[i]+'x vergeben':''}${ram[i]?', '+ram[i]+'x Ramsch verloren':''}`).join(' | '));
   L.push('Verlauf:');
@@ -495,7 +496,7 @@ function gameFacts(g){
     if(r.type==='vergeben'){L.push('- Runde '+roundNo(g,k)+': '+P(r.dealer)+' hat sich vergeben und zahlt jedem anderen '+fmt(t.sau));continue}
     const who=r.type==='sau'?P(r.player)+' mit '+P(r.partner):P(r.player);
     const ex=[r.sch==='schneider'?'Schneider':r.sch==='schwarz'?'Schwarz':'',r.lauf?r.lauf+' Laufende':'',r.mult?(Math.pow(2,r.mult))+'-fach (Klopfer/Kontra/Re)':''].filter(Boolean).join(', ');
-    const res=r.type==='ramsch'?P(r.player)+' hat den Ramsch verloren':(r.won?'gewonnen':'verloren');
+    const res=r.type==='ramsch'?(r.durch?P(r.player)+' hat im Ramsch einen Durchmarsch hingelegt (alle anderen zahlen)':P(r.player)+' hat den Ramsch verloren'):(r.won?'gewonnen':'verloren');
     L.push('- Runde '+roundNo(g,k)+' (Geber '+P(r.dealer)+'): '+TYPES[r.type]+(r.tout?' Tout':'')+', '+who+' '+res+(ex?' ['+ex+']':'')+' => '+r.seats.map(i=>P(i)+' '+(fmtS(r.d[i]||0)||'0,00')).join(', ')+(r.note&&r.note.trim()?' | ANMERKUNG: '+r.note.trim():''));
   }
   return L.join('\n');
@@ -697,7 +698,8 @@ document.addEventListener('click',e=>{
       }
       g.updated=Date.now();save();ui.sheet=null;break}
     case 'close':case 'closeov':if(aiCtl){aiCtl.abort();aiCtl=null}ui.sheet=null;break;
-    case 'rtype':r.type=el.dataset.v;if(r.type!=='sau')r.partner=null;if(r.type==='sau'||r.type==='ramsch')r.tout=false;if(r.type==='ramsch'){r.lauf=0;r.sch='';r.won=true}break;
+    case 'rdurch':r.durch=!r.durch;break;
+    case 'rtype':r.type=el.dataset.v;r.durch=false;if(r.type!=='sau')r.partner=null;if(r.type==='sau'||r.type==='ramsch')r.tout=false;if(r.type==='ramsch'){r.lauf=0;r.sch='';r.won=true}break;
     case 'rplayer':r.player=num(el.dataset.i);if(r.partner===r.player)r.partner=null;break;
     case 'rpartner':r.partner=num(el.dataset.i);break;
     case 'rwon':r.won=el.dataset.v==='1';break;
@@ -706,7 +708,7 @@ document.addEventListener('click',e=>{
     case 'lauf':r.lauf=Math.max(0,Math.min(8,r.lauf+num(el.dataset.v)));break;
     case 'mult':r.mult=Math.max(0,Math.min(6,r.mult+num(el.dataset.v)));break;
     case 'saveround':{
-      const o={dealer:r.dealer,seats:r.seats,type:r.type,player:r.player,partner:r.type==='sau'?r.partner:null,won:r.won,sch:r.tout?'':r.sch,lauf:r.lauf,mult:r.mult,tout:!!r.tout,note:(r.note||'').trim()};
+      const o={dealer:r.dealer,seats:r.seats,type:r.type,player:r.player,partner:r.type==='sau'?r.partner:null,won:r.won,sch:r.tout?'':r.sch,lauf:r.lauf,mult:r.mult,tout:!!r.tout,durch:r.type==='ramsch'&&!!r.durch,note:(r.note||'').trim()};
       o.d=deltas(g,o);
       if(s.idx!=null)g.rounds[s.idx]=o;else g.rounds.push(o);
       g.updated=Date.now();save();ui.sheet=null;break}
