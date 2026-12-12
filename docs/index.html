@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f5d3a">
+<meta name="description" content="Schafkopf-Zähler: Spielstand, Tarife und Verlauf für 4 bis 6 Spieler.">
+<meta name="apple-mobile-web-app-title" content="Schafkopf">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Schafkopf-Zähler</title>
+<style>
+:root{
+  --bg:#f3f1ea;--card:#fff;--ink:#1d2420;--mute:#6b746e;--line:#e2dfd4;
+  --green:#1f5d3a;--green2:#2b7a4f;--win:#1a7f43;--lose:#c0392b;--accent:#f0b429;
+  --r:14px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121714;--card:#1c231f;--ink:#eef2ee;--mute:#93a097;--line:#2b342e;--green:#2b7a4f;--green2:#37935f;--win:#4cc27f;--lose:#ff7b6b}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:env(safe-area-inset-bottom)}
+button,input,select{font:inherit;color:inherit}
+header{background:var(--green);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20}
+header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{width:40px;height:40px;padding:0;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:12px;transition:background .15s,transform .1s}
+header button:active{background:rgba(255,255,255,.3);transform:scale(.94)}
+header button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+header .ai{background:linear-gradient(135deg,rgba(240,180,41,.95),rgba(240,140,41,.95));border-color:transparent;color:#2a1c00}
+main{max-width:640px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-weight:700;background:var(--green);color:#fff;font-size:17px}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--lose);border:1px solid var(--lose)}
+.btn:disabled{opacity:.4}
+.btn+.btn{margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{flex:1 1 auto;min-width:64px;padding:11px 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:600;text-align:center;cursor:pointer}
+.chip.on{background:var(--green);border-color:var(--green);color:#fff}
+.chip.off{opacity:.35;pointer-events:none}
+.seg{display:flex;gap:6px}.seg .chip{flex:1}
+input[type=text],input[type=number],input[type=search]{width:100%;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);margin-bottom:8px}
+label.f{display:block;font-size:13px;color:var(--mute);margin:0 0 4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gamerow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.gamerow:last-child{border:0}.gamerow small{color:var(--mute);display:block}
+.score{display:grid;gap:6px;position:sticky;top:calc(48px + env(safe-area-inset-top));z-index:10;background:var(--bg);padding:10px 14px 6px;max-width:640px;margin:0 auto}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;min-width:0}
+.sc .n{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc .v{font-weight:800;font-size:16px;white-space:nowrap}
+.sc.dealer{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.sc.sit .n::after{content:" · pausiert"}
+.pos{color:var(--win)}.neg{color:var(--lose)}.zero{color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 3px;text-align:center;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--mute);font-weight:600;overflow:hidden;text-overflow:ellipsis;max-width:70px;white-space:nowrap}
+td.i{text-align:left;color:var(--mute);width:38px}
+tr.r{cursor:pointer}
+tr.sub td{font-size:12px;color:var(--mute);text-align:left;padding:0 3px 8px;border-bottom:1px solid var(--line)}
+tr.r td{border-bottom:0;padding-bottom:2px}
+.fab{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:612px;margin:0 auto;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:15}
+.spacer{height:150px}
+.fabs{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:612px;margin:0 auto;display:flex;flex-direction:column;gap:10px;z-index:15}
+.fabs .row2{display:flex;gap:10px}
+.fabs .row2 .btn{flex:1;padding:11px;font-size:15px}
+.fabs .btn{margin:0;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.fabs .vg{background:var(--card);color:var(--lose);border:1.5px solid var(--lose)}
+.fabs .sk{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.chips .chip{flex:0 1 auto}
+.tw{overflow-x:auto}
+textarea{width:100%;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);resize:vertical;min-height:64px;margin:0}
+.rn{font-style:italic;color:var(--ink);opacity:.8}
+.chart{width:100%;height:auto;display:block}
+.chart .ax{stroke:var(--line);stroke-width:1}.chart .zero{stroke:var(--mute);stroke-width:1.2;stroke-dasharray:4 3}
+.chart .tx{fill:var(--mute);font-size:10px}
+.lg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.lg .chip{display:flex;align-items:center;gap:7px;padding:8px 10px;min-width:0;flex:1 1 44%;text-align:left;font-size:14px}
+.lg .chip.hid{opacity:.4}
+.lg i{width:14px;height:14px;border-radius:4px;flex:none}
+.lg b{margin-left:auto;font-size:13px}
+.aitext{white-space:pre-wrap;line-height:1.55;font-size:16px}
+.aiwait{color:var(--mute);font-style:italic}
+.dlgbox{background:var(--card);border-radius:16px;padding:18px;margin:20px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.dlgmsg{font-size:16px;line-height:1.45}
+.dlgbtn{display:flex;gap:10px;margin-top:16px}
+.dlgbtn .btn,.dlgbtn .btn+.btn{margin:0;padding:12px}
+.logowrap{display:flex;justify-content:center;margin:2px 0 20px}
+.logo{width:104px;height:104px;color:var(--ink)}
+.logo .bg{fill:currentColor}.logo .k{fill:var(--bg)}.logo .d{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:95;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:90%;text-align:center}
+tr.note td{background:rgba(240,180,41,.18);font-size:12px;color:var(--mute);padding:6px;border-bottom:1px solid var(--line)}
+th.gone{opacity:.5}
+.gone-row{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
+.pl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pl span{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:14px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 12px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+.sheet h3 button{background:none;border:0;font-size:26px;color:var(--mute)}
+.step{display:flex;align-items:center;gap:12px}
+.step button{width:48px;height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:24px;font-weight:700}
+.step b{font-size:24px;min-width:34px;text-align:center}
+.step span{color:var(--mute);font-size:13px;flex:1}
+.prev{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));margin-top:6px}
+.prev div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center;font-size:13px}
+.prev b{display:block;font-size:16px}
+.empty{text-align:center;color:var(--mute);padding:26px 0}
+.hint{font-size:12px;color:var(--mute);margin-top:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+// ---------- State ----------
+const KEY='schafkopf-v1';
+let db;
+try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+db=db||{games:[]};
+db.games.forEach(g=>{
+  if(!g.seats)g.seats=g.players.map((_,i)=>i);
+  if(!g.log)g.log=[];
+  if(!g.repl)g.repl={};
+  g.rounds.forEach(r=>{if(!r.seats)r.seats=g.players.map((_,i)=>i)});
+});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const ui={view:'home',gid:null,sheet:null};
+let draft=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const game=()=>db.games.find(g=>g.id===ui.gid);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+// ---------- Helpers ----------
+const fmt=c=>(c/100).toFixed(2).replace('.',',')+' €';
+const fmtS=c=>(c>0?'+':c<0?'−':'')+(Math.abs(c)/100).toFixed(2).replace('.',',');
+const LOGO=`<svg class="logo" viewBox="0 0 120 120" role="img" aria-label="Schafkopf: Eichel, Gras, Herz, Schelle">
+<rect class="bg" x="4" y="4" width="112" height="112" rx="30"/>
+<g transform="translate(15.6 15.6) scale(1.7)"><path class="k" d="M5 11c0-3.6 3-6 7-6s7 2.4 7 6z"/><path class="k" d="M12 5V2.5" stroke="var(--bg)" stroke-width="2" stroke-linecap="round"/><path class="k" d="M6.6 12.6h10.8c0 5-2.4 8.900-5.400 8.900s-5.400-3.900-5.400-8.900z"/></g>
+<g transform="translate(63.6 15.6) scale(1.7)"><path class="k" d="M12 2c5 3.500 7 8.500 4 13.500-1 1.600-2.400 3-4 4.500-1.600-1.500-3-2.900-4-4.500C5 10.500 7 5.500 12 2z"/><path class="d" d="M12 8v12"/><path class="d" d="M12 12.500l-2.600-2M12 15.500l2.800-2.200"/></g>
+<g transform="translate(15.6 63.6) scale(1.7)"><path class="k" d="M12 21s-7.500-4.600-9.500-9.300C1.100 8.300 3 5 6.200 5c2 0 3.500 1.100 5.800 3.200C14.300 6.100 15.800 5 17.800 5 21 5 22.900 8.300 21.500 11.700 19.500 16.400 12 21 12 21z"/></g>
+<g transform="translate(63.6 63.6) scale(1.7)"><circle class="k" cx="12" cy="13" r="8"/><rect class="k" x="10.900" y="2.800" width="2.200" height="3.600" rx="1.100"/><circle class="d" cx="12" cy="13" r="4.200"/><path class="d" d="M12 17.200V21"/></g>
+</svg>`;
+const ICON={
+  back:'<path d="M15 5l-7 7 7 7"/>',
+  ai:'<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>',
+  chart:'<path d="M4 4v16h16"/><path d="M7 15l4-5 3 3 5-7"/>',
+  set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
+};
+const ib=(act,name,label,cls='')=>`<button class="${cls}" data-act="${act}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg></button>`;
+const gname=g=>(g.name&&g.name.trim())||g.seats.map(i=>g.players[i]).join(' · ');
+const roundNo=(g,k)=>g.rounds.slice(0,k).filter(r=>r.type!=='skip').length+1;
+const roundCount=g=>g.rounds.filter(r=>r.type!=='skip').length;
+const cls=c=>c>0?'pos':c<0?'neg':'zero';
+const parseEur=v=>{const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?0:Math.round(n*100)};
+const TYPES={sau:'Sauspiel',solo:'Solo',wenz:'Wenz',farbwenz:'Farbwenz',geier:'Geier',farbgeier:'Farbgeier',ramsch:'Ramsch'};
+const DEF_CFG=()=>({types:{sau:true,solo:true,wenz:true,farbwenz:false,geier:false,farbgeier:false,ramsch:false},lMin:3,lMinW:2});
+const cfg=g=>{const c=DEF_CFG(),o=g.config||{};return{types:Object.assign(c.types,o.types),lMin:o.lMin||c.lMin,lMinW:o.lMinW||c.lMinW}};
+const minLauf=(g,type)=>['wenz','farbwenz','geier','farbgeier'].includes(type)?cfg(g).lMinW:cfg(g).lMin;
+const allowed=(g,cur)=>Object.keys(TYPES).filter(k=>cfg(g).types[k]||k===cur);
+
+function sitting(seats,dealer){
+  const n=seats.length,p=seats.indexOf(dealer);
+  if(n===5)return [dealer];
+  if(n===6)return [dealer,seats[(p+3)%6]];
+  return [];
+}
+const active=r=>r.seats.filter(i=>!sitting(r.seats,r.dealer).includes(i));
+function nextDealer(g){
+  const cur=g.seats;
+  const res=c=>{let k=0;while(!cur.includes(c)&&g.repl&&g.repl[c]!=null&&k++<20)c=g.repl[c];return c};
+  if(!g.rounds.length){const d=res(g.dealer0);return cur.includes(d)?d:cur[0]}
+  const last=g.rounds[g.rounds.length-1],ld=res(last.dealer);
+  if(cur.includes(ld))return cur[(cur.indexOf(ld)+1)%cur.length];
+  const ls=last.seats,p=ls.indexOf(last.dealer);
+  for(let k=1;k<=ls.length;k++){const c=res(ls[(p+k)%ls.length]);if(cur.includes(c))return c}
+  return cur[0];
+}
+
+function value(g,r){
+  const t=g.tarif;
+  if(r.type==='ramsch')return (t.ramsch==null?10:t.ramsch)*Math.pow(2,r.mult);
+  let v=r.type==='sau'?t.sau:t.solo;
+  if(!r.tout&&(r.sch==='schneider'||r.sch==='schwarz'))v+=t.schneider;
+  if(!r.tout&&r.sch==='schwarz')v+=t.schwarz;
+  if(r.lauf>=minLauf(g,r.type))v+=r.lauf*t.lauf;
+  if(r.tout)v*=2;
+  return v*Math.pow(2,r.mult);
+}
+function deltas(g,r){
+  const d=Array(g.players.length).fill(0);
+  if(r.type==='vergeben'){
+    const n=r.seats.length;
+    r.seats.forEach(i=>d[i]=i===r.dealer?-(n-1)*g.tarif.sau:g.tarif.sau);
+    return d;
+  }
+  const v=value(g,r),s=r.won?1:-1,act=active(r);
+  if(r.type==='ramsch')act.forEach(i=>d[i]=i===r.player?-3*v:v);
+  else if(r.type==='sau')act.forEach(i=>d[i]=(i===r.player||i===r.partner)?s*v:-s*v);
+  else act.forEach(i=>d[i]=i===r.player?s*3*v:-s*v);
+  return d;
+}
+function totals(g){
+  const t=Array(g.players.length).fill(0);
+  g.rounds.forEach(r=>r.d.forEach((x,i)=>t[i]+=x||0));
+  return t;
+}
+
+// ---------- Render ----------
+function render(){
+  const app=$('#app');
+  if(ui.view==='home')app.innerHTML=homeView();
+  else if(ui.view==='setup')app.innerHTML=setupView();
+  else app.innerHTML=gameView();
+  if(ui.sheet)app.insertAdjacentHTML('beforeend',sheetView());
+}
+
+function homeView(){
+  const gs=[...db.games].sort((a,b)=>b.updated-a.updated);
+  return `<main style="padding-top:calc(18px + env(safe-area-inset-top))">
+  <div class="logowrap">${LOGO}</div>
+  <button class="btn" data-act="new">Neues Spiel</button><div style="height:14px"></div>
+  <div class="card"><h2>Spiele</h2>${gs.length?gs.map(g=>`<div class="gamerow" data-act="open" data-id="${g.id}">
+    <div><b>${esc(gname(g))}</b><small>${g.name&&g.name.trim()?esc(g.seats.map(i=>g.players[i]).join(', '))+' · ':''}${new Date(g.created).toLocaleDateString('de-DE')} · ${roundCount(g)} Runden</small></div><span>›</span></div>`).join(''):'<div class="empty">Noch keine Spiele.</div>'}</div>
+  <div class="card"><h2>Sicherung</h2><button class="btn sec" data-act="backup">Backup exportieren (JSON)</button><button class="btn sec" data-act="import">Backup importieren</button>
+    <input type="file" id="bkfile" accept=".json,application/json" hidden><div class="hint">Sichert alle Spiele in einer Datei, zum Beispiel zum Umzug auf ein anderes Gerät. Demo-Spiele sind nicht enthalten.</div></div>
+  ${db.games.some(x=>x.demo)?'<div class="card"><h2>Testdaten</h2><button class="btn danger" data-act="democlear">Demo-Daten entfernen</button></div>':''}</main>`;
+}
+
+function tarifFields(t){
+  const f=(id,l,v)=>`<div><label class="f">${l}</label><input type="text" inputmode="decimal" id="t_${id}" value="${(v/100).toFixed(2).replace('.',',')}"></div>`;
+  return `<div class="grid2">${f('sau','Sauspiel (€)',t.sau)}${f('solo','Solo / Wenz (€)',t.solo)}
+  ${f('ramsch','Ramsch (€)',t.ramsch==null?10:t.ramsch)}${f('lauf','Laufende je (€)',t.lauf)}${f('schneider','Schneider +(€)',t.schneider)}${f('schwarz','Schwarz +(€)',t.schwarz)}</div>
+  <div class="hint">Schwarz zählt zusätzlich zu Schneider. Solo-Arten: Spieler erhält bzw. zahlt das Dreifache, Tout verdoppelt. Ramsch: Verlierer zahlt jedem den Betrag. „Vergeben“ kostet den Geber den Sauspiel-Tarif an jeden Mitspieler.</div>`;
+}
+function readTarif(){
+  const g=id=>parseEur($('#t_'+id).value);
+  return{sau:g('sau'),solo:g('solo'),lauf:g('lauf'),schneider:g('schneider'),schwarz:g('schwarz'),ramsch:g('ramsch')};
+}
+
+function configFields(c){
+  return `<label class="f">Erlaubte Spiele</label><div class="chips">${Object.entries(TYPES).map(([k,l])=>`<div class="chip ${c.types[k]?'on':''}" data-act="cfgtype" data-k="${k}">${l}</div>`).join('')}</div>
+  <label class="f" style="margin-top:14px">Laufende zählen ab … (Sauspiel / Solo)</label><div class="seg">${[2,3,4,5].map(k=>`<div class="chip ${c.lMin===k?'on':''}" data-act="lmin" data-w="0" data-v="${k}">${k}</div>`).join('')}</div>
+  <label class="f" style="margin-top:14px">Laufende zählen ab … (Wenz / Geier)</label><div class="seg">${[2,3,4,5].map(k=>`<div class="chip ${c.lMinW===k?'on':''}" data-act="lmin" data-w="1" data-v="${k}">${k}</div>`).join('')}</div>`;
+}
+const cfgTarget=()=>ui.view==='setup'?draft.config:(game().config=cfg(game()));
+
+function setupView(){
+  const d=draft,n=d.names.length;
+  return `<header>${ib('home','back','Zurück')}<h1>Neues Spiel</h1></header><main>
+  <div class="card"><h2>Name des Spiels (optional)</h2><input type="text" id="gname" placeholder="z. B. Stammtisch Freitag" value="${esc(d.name||'')}" autocomplete="off" style="margin:0"></div>
+  <div class="card"><h2>Anzahl Spieler</h2><div class="seg">${[4,5,6].map(k=>`<div class="chip ${k===n?'on':''}" data-act="count" data-n="${k}">${k}</div>`).join('')}</div>
+  ${n>4?`<div class="hint">${n===5?'Der Geber setzt aus.':'Geber und der Gegenübersitzende setzen aus.'}</div>`:''}</div>
+  <div class="card"><h2>Spieler (in Sitzreihenfolge)</h2>${d.names.map((x,i)=>`<input type="text" class="pn" data-i="${i}" placeholder="Spieler ${i+1}" value="${esc(x)}" autocomplete="off">`).join('')}</div>
+  <div class="card"><h2>Erster Geber</h2><div class="chips">${d.names.map((x,i)=>`<div class="chip dchip ${i===d.dealer?'on':''}" data-act="dealer" data-i="${i}">${esc(x||'Spieler '+(i+1))}</div>`).join('')}</div></div>
+  <div class="card"><h2>Spielregeln</h2>${configFields(d.config)}</div>
+  <div class="card"><h2>Tarif</h2>${tarifFields(d.tarif)}</div>
+  <button class="btn" data-act="start">Spiel starten</button></main>`;
+}
+
+function gameView(){
+  const g=game(),seats=g.seats,n=seats.length,tot=totals(g),dl=nextDealer(g),sit=sitting(seats,dl);
+  const gone=g.players.map((_,i)=>i).filter(i=>!seats.includes(i));
+  const nc=g.players.length;
+  const score=`<div class="score" style="grid-template-columns:repeat(${n},1fr)">${seats.map(i=>`<div class="sc ${i===dl?'dealer':''} ${sit.includes(i)?'sit':''}">
+    <div class="n">${i===dl?'🃏 ':''}${esc(g.players[i])}</div><div class="v ${cls(tot[i])}">${fmtS(tot[i])||'0,00'}</div></div>`).join('')}</div>`;
+  const roundRows=k=>{
+    const r=g.rounds[k];
+    if(r.type==='skip')return `<tr class="note r" data-act="edit" data-k="${k}"><td colspan="${nc+1}">⏭ Übersprungen · ${esc(g.players[r.dealer])} gibt weiter</td></tr>`;
+    const who=r.type==='sau'?`${esc(g.players[r.player])} + ${esc(g.players[r.partner])}`:esc(g.players[r.player]);
+    const extra=[r.sch==='schneider'?'Schneider':r.sch==='schwarz'?'Schwarz':'',r.lauf?r.lauf+' Lfd.':'',r.mult?'×'+Math.pow(2,r.mult):''].filter(Boolean).join(' · ');
+    const line=r.type==='vergeben'?`Vergeben · Geber ${esc(g.players[r.dealer])} zahlt`
+      :r.type==='ramsch'?`Ramsch · ${who} verloren${extra?' · '+extra:''}`
+      :`${TYPES[r.type]}${r.tout?' Tout':''} · ${who} ${r.won?'gewonnen':'verloren'}${extra?' · '+extra:''}`;
+    const note=r.note&&r.note.trim()?`<div class="rn">📝 ${esc(r.note.trim())}</div>`:'';
+    const sitr=sitting(r.seats,r.dealer);
+    const cells=g.players.map((_,i)=>!r.seats.includes(i)?`<td class="zero">·</td>`:sitr.includes(i)?`<td class="zero">–</td>`:`<td class="${cls(r.d[i]||0)}"><b>${fmtS(r.d[i]||0)||'0,00'}</b></td>`).join('');
+    return `<tr class="r" data-act="edit" data-k="${k}"><td class="i">${roundNo(g,k)}</td>${cells}</tr>
+    <tr class="sub" data-act="edit" data-k="${k}"><td colspan="${nc+1}">${line}${note}</td></tr>`;
+  };
+  const items=[];
+  for(let k=0;k<=g.rounds.length;k++){
+    g.log.filter(l=>Math.min(l.at,g.rounds.length)===k).forEach(l=>items.push(`<tr class="note"><td colspan="${nc+1}">${esc(l.text)}</td></tr>`));
+    if(k<g.rounds.length)items.push(roundRows(k));
+  }
+  const rows=items.reverse().join('');
+  const has=g.rounds.length||g.log.length;
+  return `<header>${ib('home','back','Zurück')}<h1>${esc(gname(g))}</h1>${typeof window.claude!=='undefined'?ib('ai','ai','KI-Zusammenfassung','ai'):''}${ib('chart','chart','Diagramm')}${ib('menu','set','Einstellungen')}</header>
+  ${score}<main style="padding-top:6px">
+  ${gone.length?`<div class="card" style="padding:8px 12px"><div class="gone-row"><span>Nicht am Tisch:</span>${gone.map(i=>`<span>${esc(g.players[i])} <b class="${cls(tot[i])}">${fmtS(tot[i])||'0,00'}</b></span>`).join('')}</div></div>`:''}
+  <div class="card tw" style="padding:6px 10px">${has?`<table style="${nc>6?'min-width:'+(nc*64+40)+'px':''}"><thead><tr><th></th>${g.players.map((p,i)=>`<th class="${seats.includes(i)?'':'gone'}">${esc(p)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">Noch keine Runde.<br>Geber: <b>'+esc(g.players[dl])+'</b></div>'}</div>
+  <div class="spacer"></div></main>
+  <div class="fabs"><button class="btn" data-act="round">+ Runde eintragen</button><div class="row2"><button class="btn vg" data-act="vergeben">Vergeben</button><button class="btn sk" data-act="skip">Überspringen</button></div></div>`;
+}
+
+// ---------- Round sheet ----------
+function sheetView(){
+  const s=ui.sheet;
+  if(s.kind==='menu')return `<div class="overlay" data-act="closeov"><div class="sheet">
+    <h3>Spiel <button data-act="close">×</button></h3>
+    <div class="card"><h2>Name des Spiels</h2><input type="text" id="mname" placeholder="${esc(game().seats.map(i=>game().players[i]).join(' · '))}" value="${esc(game().name||'')}" autocomplete="off" style="margin:0"></div>
+    <div class="card"><h2>Spielregeln (gilt ab der nächsten Runde)</h2>${configFields(cfg(game()))}</div>
+    <div class="card"><h2>Tarif ändern (gilt ab der nächsten Runde)</h2>${tarifFields(s.t||game().tarif)}<button class="btn" data-act="savetarif" style="margin-top:10px">Tarif speichern</button></div>
+    <div class="card"><h2>Am Tisch (${game().seats.length})</h2><div class="pl">${game().seats.map(i=>`<span>${esc(game().players[i])}</span>`).join('')}</div>
+      <div class="grid2"><button class="btn sec" style="margin:0" data-act="joinsheet">Spieler aufnehmen</button><button class="btn sec" style="margin:0" data-act="leavesheet">Spieler geht</button></div></div>
+    <div class="card"><h2>Abrechnung (alle Spieler)</h2>${settleHtml()}</div>
+    <div class="card"><h2>Export</h2><button class="btn sec" style="margin:0" data-act="export">Spiel als CSV exportieren</button><div class="hint">Eine Zeile je Runde mit Beträgen pro Spieler, Semikolon-getrennt, für Excel geeignet.</div></div>
+    <button class="btn danger" data-act="delgame">Spiel löschen</button></div></div>`;
+  if(s.kind==='chart')return chartSheet(s);
+  if(s.kind==='ai')return aiSheet(s);
+  if(s.kind==='join'||s.kind==='leave')return peopleSheet(s);
+  const g=game(),r=s.r,act=active(r);
+  const chip=(i,sel,a,extra='')=>`<div class="chip ${sel?'on':''} ${extra}" data-act="${a}" data-i="${i}">${esc(g.players[i])}</div>`;
+  const isR=r.type==='ramsch',isSau=r.type==='sau';
+  const valid=r.player!=null&&(!isSau||(r.partner!=null&&r.partner!==r.player));
+  const prev=valid?deltas(g,r):null;
+  const min=minLauf(g,r.type);
+  const sit=sitting(r.seats,r.dealer);
+  return `<div class="overlay" data-act="closeov"><div class="sheet">
+  <h3>${s.idx!=null?'Runde '+roundNo(g,s.idx)+' bearbeiten':'Runde '+roundNo(g,g.rounds.length)} <button data-act="close">×</button></h3>
+  <div class="hint" style="margin:-6px 0 10px">Geber: ${esc(g.players[r.dealer])}${sit.length?' · pausiert: '+sit.map(i=>esc(g.players[i])).join(', '):''}</div>
+  <div class="card"><h2>Spiel</h2><div class="chips">${allowed(g,r.type).map(k=>`<div class="chip ${r.type===k?'on':''}" data-act="rtype" data-v="${k}">${TYPES[k]}</div>`).join('')}</div></div>
+  <div class="card"><h2>${isR?'Verlierer':'Spieler'}</h2><div class="chips">${act.map(i=>chip(i,r.player===i,'rplayer')).join('')}</div></div>
+  ${isSau?`<div class="card"><h2>Mitspieler</h2><div class="chips">${act.map(i=>chip(i,r.partner===i,'rpartner',i===r.player?'off':'')).join('')}</div></div>`:''}
+  ${isR?'':`<div class="card"><h2>Ergebnis</h2><div class="seg"><div class="chip ${r.won?'on':''}" data-act="rwon" data-v="1">Gewonnen</div><div class="chip ${!r.won?'on':''}" data-act="rwon" data-v="0">Verloren</div></div>
+  ${r.tout?'':`<div style="height:10px"></div><div class="seg">${[['','Normal'],['schneider','Schneider'],['schwarz','Schwarz']].map(([k,l])=>`<div class="chip ${r.sch===k?'on':''}" data-act="rsch" data-v="${k}">${l}</div>`).join('')}</div>`}
+  ${isSau?'':`<div style="height:10px"></div><div class="seg"><div class="chip ${r.tout?'on':''}" data-act="rtout">Tout (Wert ×2)</div></div>`}</div>
+  <div class="card"><h2>Laufende</h2><div class="step"><button data-act="lauf" data-v="-1">−</button><b>${r.lauf}</b><button data-act="lauf" data-v="1">+</button><span>${r.lauf&&r.lauf<min?'zählen erst ab '+min:'zählen ab '+min}</span></div></div>`}
+  <div class="card"><h2>${isR?'Verdoppelungen (z. B. Jungfrau)':'Klopfer / Kontra / Re'}</h2><div class="step"><button data-act="mult" data-v="-1">−</button><b>${r.mult}</b><button data-act="mult" data-v="1">+</button><span>Verdoppelungen → ×${Math.pow(2,r.mult)}</span></div></div>
+  <div class="card"><h2>Anmerkung (optional)</h2><textarea id="rnote" placeholder="z. B. Gegenspieler hat sich verzählt">${esc(r.note||'')}</textarea></div>
+  ${valid?`<div class="card"><h2>Ergebnis · Wert ${fmt(value(g,r))}</h2><div class="prev">${r.seats.map(i=>`<div>${esc(g.players[i])}<b class="${cls(prev[i])}">${sit.includes(i)?'–':fmtS(prev[i])||'0,00'}</b></div>`).join('')}</div></div>`:''}
+  <button class="btn" data-act="saveround" ${valid?'':'disabled'}>${s.idx!=null?'Änderung speichern':'Runde speichern'}</button>
+  ${s.idx!=null?'<button class="btn danger" data-act="delround">Runde löschen</button>':''}
+  </div></div>`;
+}
+
+// ---------- Dialog (confirm/alert sind im Artifact-Frame gesperrt) ----------
+function ask(msg,ok='OK',cancel='Abbrechen'){
+  return new Promise(res=>{
+    const d=document.createElement('div');
+    d.className='overlay';d.style.zIndex=90;d.style.alignItems='center';
+    d.innerHTML=`<div class="dlgbox"><div class="dlgmsg">${esc(msg)}</div><div class="dlgbtn">${cancel?`<button class="btn sec" data-d="0">${esc(cancel)}</button>`:''}<button class="btn" data-d="1">${esc(ok)}</button></div></div>`;
+    d.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;d.remove();res(b.dataset.d==='1')});
+    document.body.appendChild(d);
+  });
+}
+const askThen=(msg,ok,fn)=>ask(msg,ok).then(r=>{if(r){fn();render()}});
+
+// ---------- CSV-Export ----------
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(e=>e.remove());
+  const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);
+  setTimeout(()=>t.remove(),2800);
+}
+function gameCsv(g){
+  const num=c=>(c/100).toFixed(2).replace('.',',');
+  const txt=v=>{v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return v};
+  const q=v=>{v=String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const P=i=>g.players[i];
+  const head=['Runde','Geber','Spielart','Spieler','Mitspieler','Ergebnis','Schneider/Schwarz','Laufende','Verdoppelungen','Tout','Anmerkung',...g.players.map(p=>p+' (€)')];
+  const rows=[head];
+  const rn=g.rounds.length,tot=Array(g.players.length).fill(0);
+  for(let k=0;k<=rn;k++){
+    g.log.filter(l=>Math.min(l.at,rn)===k).forEach(l=>rows.push(['','','Tischwechsel','','','','','','','',txt(l.text),...g.players.map(()=>'')]));
+    if(k>=rn)continue;
+    const r=g.rounds[k];
+    r.d.forEach((x,i)=>tot[i]+=x||0);
+    const sitR=sitting(r.seats,r.dealer);
+    const cells=g.players.map((_,i)=>r.seats.includes(i)&&!sitR.includes(i)?num(r.d[i]||0):'');
+    if(r.type==='skip'){rows.push(['',txt(P(r.dealer)),'Übersprungen','','','','','','','','',...cells]);continue}
+    if(r.type==='vergeben'){rows.push([roundNo(g,k),txt(P(r.dealer)),'Vergeben',txt(P(r.dealer)),'','verloren','','','','','',...cells]);continue}
+    const res=r.type==='ramsch'?'verloren':(r.won?'gewonnen':'verloren');
+    rows.push([roundNo(g,k),txt(P(r.dealer)),TYPES[r.type],txt(P(r.player)),r.partner!=null?txt(P(r.partner)):'',res,r.sch==='schneider'?'Schneider':r.sch==='schwarz'?'Schwarz':'',r.lauf||0,Math.pow(2,r.mult||0),r.tout?'ja':'',txt(r.note||''),...cells]);
+  }
+  rows.push(['','','Summe','','','','','','','','',...tot.map(num)]);
+  return '\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')+'\r\n';
+}
+async function exportCsv(g){
+  const d=new Date().toISOString().slice(0,10);
+  const base=(g.name&&g.name.trim()||g.seats.map(i=>g.players[i]).join('_')).replace(/[^\wäöüÄÖÜß-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60)||'Spiel';
+  const filename='Schafkopf_'+base+'_'+d+'.csv',data=gameCsv(g);
+  await saveFile(filename,data,'text/csv;charset=utf-8','CSV');
+}
+async function saveFile(filename,data,mime,label){
+  let dl=null;
+  try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
+  if(dl){
+    try{await dl.save({filename,data});toast(label+' gespeichert')}
+    catch(e){if(e&&e.code!=='declined')toast(e&&e.code==='host_unavailable'?'Speichern geht hier nicht – bitte im Browser öffnen.':'Export nicht möglich.')}
+    return;
+  }
+  try{
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.share){
+      const f=new File([data],filename,{type:mime.split(';')[0]});
+      if(navigator.canShare({files:[f]})){
+        try{await navigator.share({files:[f],title:filename});return}
+        catch(e){if(e&&e.name==='AbortError')return}
+      }
+    }
+    const url=URL.createObjectURL(new Blob([data],{type:mime}));
+    const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);toast(label+' exportiert');
+  }catch(e){toast('Export nicht möglich.')}
+}
+
+// ---------- JSON-Backup ----------
+function choose(msg,opts){
+  return new Promise(res=>{
+    const d=document.createElement('div');
+    d.className='overlay';d.style.zIndex=90;d.style.alignItems='center';
+    d.innerHTML=`<div class="dlgbox"><div class="dlgmsg">${esc(msg)}</div><div class="dlgbtn" style="flex-direction:column">${opts.map(o=>`<button class="btn ${o.cls||''}" data-d="${o.k}">${esc(o.l)}</button>`).join('')}</div></div>`;
+    d.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;d.remove();res(b.dataset.d)});
+    document.body.appendChild(d);
+  });
+}
+function backupGames(){return db.games.filter(g=>!g.demo)}
+async function backupExport(){
+  const games=backupGames();
+  if(!games.length){toast('Keine Spiele zum Sichern vorhanden.');return}
+  const data=JSON.stringify({app:'schafkopf-zaehler',version:1,exported:new Date().toISOString(),games},null,1);
+  await saveFile('Schafkopf_Backup_'+new Date().toISOString().slice(0,10)+'.json',data,'application/json',games.length+' Spiele als Backup');
+}
+function normalizeBackup(o){
+  if(!o||o.app!=='schafkopf-zaehler'||!Array.isArray(o.games)||(o.version||1)>1)return null;
+  const ok=[];
+  o.games.forEach(g=>{
+    if(!g||typeof g.id!=='string'||!Array.isArray(g.players)||!g.players.every(x=>typeof x==='string')||!Array.isArray(g.rounds)||!g.tarif||typeof g.tarif!=='object')return;
+    if(!Array.isArray(g.seats)||!g.seats.every(i=>Number.isInteger(i)&&i>=0&&i<g.players.length))g.seats=g.players.map((_,i)=>i);
+    if(!Array.isArray(g.log))g.log=[];
+    if(!g.repl||typeof g.repl!=='object')g.repl={};
+    if(typeof g.name!=='string')g.name='';
+    if(!g.rounds.every(r=>r&&Array.isArray(r.d)&&typeof r.type==='string'))return;
+    g.rounds.forEach(r=>{if(!Array.isArray(r.seats))r.seats=g.players.map((_,i)=>i)});
+    ['sau','solo','lauf','schneider','schwarz'].forEach(k=>{if(typeof g.tarif[k]!=='number')g.tarif[k]=0});
+    g.created=g.created||Date.now();g.updated=g.updated||g.created;
+    ok.push(g);
+  });
+  return ok;
+}
+async function backupImport(file){
+  const text=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>res(null);fr.readAsText(file)});
+  let games=null;
+  try{games=normalizeBackup(JSON.parse(text))}catch(e){}
+  if(!games||!games.length){toast('Das ist kein gültiges Schafkopf-Backup.');return}
+  const c=await choose(games.length+' Spiele im Backup gefunden. Wie soll importiert werden?',[
+    {k:'merge',l:'Zusammenführen (nichts geht verloren)'},
+    {k:'replace',l:'Alles ersetzen',cls:'danger'},
+    {k:'cancel',l:'Abbrechen',cls:'sec'}]);
+  if(c==='cancel')return;
+  if(c==='replace')db.games=games;
+  else games.forEach(g=>{
+    const i=db.games.findIndex(x=>x.id===g.id);
+    if(i<0)db.games.push(g);else if((g.updated||0)>(db.games[i].updated||0))db.games[i]=g;
+  });
+  save();ui.view='home';ui.gid=null;ui.sheet=null;render();
+  toast(games.length+' Spiele importiert');
+}
+
+// ---------- KI-Zusammenfassung ----------
+let aiCtl=null;
+function gameFacts(g){
+  const t=g.tarif,tot=totals(g),P=i=>g.players[i],L=[];
+  L.push('Spielname: '+gname(g));
+  L.push('Tarif: Sauspiel '+fmt(t.sau)+', Solo/Wenz/Geier '+fmt(t.solo)+', Ramsch '+fmt(t.ramsch==null?10:t.ramsch)+', je Laufender '+fmt(t.lauf)+', Schneider +'+fmt(t.schneider)+', Schwarz +'+fmt(t.schwarz));
+  const st=g.players.map(()=>({s:0,w:0,v:0,m:0,tout:0}));
+  g.rounds.forEach(r=>{
+    if(r.type==='skip'||r.type==='vergeben'||r.type==='ramsch'||r.player==null)return;
+    st[r.player].s++;r.won?st[r.player].w++:st[r.player].v++;
+    if(r.tout)st[r.player].tout++;
+    if(r.type==='sau'&&r.partner!=null)st[r.partner].m++;
+  });
+  const verg=g.players.map(()=>0),ram=g.players.map(()=>0);
+  g.rounds.forEach(r=>{if(r.type==='vergeben')verg[r.dealer]++;if(r.type==='ramsch'&&r.player!=null)ram[r.player]++});
+  L.push('Spieler und Endstand: '+g.players.map((p,i)=>p+' '+(fmtS(tot[i])||'0,00')+' €'+(g.seats.includes(i)?'':' (nicht mehr am Tisch)')).join('; '));
+  L.push('Statistik: '+g.players.map((p,i)=>`${p}: ${st[i].s} Spiele selbst angesagt (${st[i].w} gewonnen, ${st[i].v} verloren), ${st[i].m}x Mitspieler beim Sauspiel${st[i].tout?', '+st[i].tout+' Tout':''}${verg[i]?', '+verg[i]+'x vergeben':''}${ram[i]?', '+ram[i]+'x Ramsch verloren':''}`).join(' | '));
+  L.push('Verlauf:');
+  const rn=g.rounds.length;
+  for(let k=0;k<=rn;k++){
+    g.log.filter(l=>Math.min(l.at,rn)===k).forEach(l=>L.push('- (Tischwechsel) '+l.text));
+    if(k>=rn)continue;
+    const r=g.rounds[k];
+    if(r.type==='skip'){L.push('- Übersprungen: keiner wollte spielen, Geber '+P(r.dealer)+' gibt weiter');continue}
+    if(r.type==='vergeben'){L.push('- Runde '+roundNo(g,k)+': '+P(r.dealer)+' hat sich vergeben und zahlt jedem anderen '+fmt(t.sau));continue}
+    const who=r.type==='sau'?P(r.player)+' mit '+P(r.partner):P(r.player);
+    const ex=[r.sch==='schneider'?'Schneider':r.sch==='schwarz'?'Schwarz':'',r.lauf?r.lauf+' Laufende':'',r.mult?(Math.pow(2,r.mult))+'-fach (Klopfer/Kontra/Re)':''].filter(Boolean).join(', ');
+    const res=r.type==='ramsch'?P(r.player)+' hat den Ramsch verloren':(r.won?'gewonnen':'verloren');
+    L.push('- Runde '+roundNo(g,k)+' (Geber '+P(r.dealer)+'): '+TYPES[r.type]+(r.tout?' Tout':'')+', '+who+' '+res+(ex?' ['+ex+']':'')+' => '+r.seats.map(i=>P(i)+' '+(fmtS(r.d[i]||0)||'0,00')).join(', ')+(r.note&&r.note.trim()?' | ANMERKUNG: '+r.note.trim():''));
+  }
+  return L.join('\n');
+}
+function aiPrompt(g){
+  return `Du bist ein bayrischer Stammtisch-Reporter mit derbem Humor und schreibst die Zusammenfassung eines Schafkopf-Abends. Schreib auf Deutsch mit bayrischem Einschlag (Dialekt-Färbung, Schafkopf-Fachbegriffe wie Sau, Ober, Unter, Eichel, Laufende, Schneider, Kontra, Re, Geber), lustig, frech und gerne derb. Mach dich ruhig über Spieler lustig, die schlecht gespielt haben, viel verloren haben, sich vergeben haben oder Spiele in den Sand gesetzt haben – aber bleib bei den Fakten aus den Daten, nichts erfinden (keine Zahlen, Spiele oder Ereignisse, die nicht in den Daten stehen) und keine Beleidigungen unter der Gürtellinie jenseits von Stammtisch-Frotzelei. Beziehe die Anmerkungen zu den Runden (ANMERKUNG) ausdrücklich mit ein und kommentiere sie. Lobe auch die Gewinner, aber augenzwinkernd. Struktur: eine kurze, knackige Überschrift, dann 3–5 kurze Absätze (Gesamtbild und Sieger, Verlierer, Highlights/Tiefpunkte einzelner Runden, Schlusswort). Maximal ca. 250 Wörter, kein Markdown, keine Aufzählungszeichen. Beträge in Euro.
+
+Spieldaten:
+${gameFacts(g)}`;
+}
+async function aiRun(g){
+  const s=ui.sheet;
+  if(aiCtl)aiCtl.abort();
+  const ctl=aiCtl=new AbortController();
+  s.status='loading';s.text='';s.copied=false;
+  render();
+  let sample=null;
+  try{sample=window.claude&&await window.claude.use('sample')}catch(e){}
+  if(ui.sheet!==s)return;
+  if(!sample){s.status='na';render();return}
+  try{
+    const res=await sample(aiPrompt(g),{signal:ctl.signal,cache:false,onText:({text})=>{
+      if(ui.sheet!==s)return;
+      s.text=text;const el=$('#aitext');if(el){el.textContent=text;el.classList.remove('aiwait')}
+    }});
+    if(ui.sheet===s){s.text=res.text;s.status='done';render()}
+  }catch(e){
+    if(ctl.signal.aborted||ui.sheet!==s)return;
+    s.status='error';s.err=(e&&e.code==='not_granted')?'Die KI-Funktion wurde nicht freigegeben.':(e&&e.code==='rate_limited')?'Gerade zu viele Anfragen – bitte gleich nochmal probieren.':((e&&e.message)||'Unbekannter Fehler');
+    render();
+  }
+}
+function aiSheet(s){
+  const head='<div class="overlay" data-act="closeov"><div class="sheet"><h3>KI-Zusammenfassung <button data-act="close">×</button></h3>';
+  let body;
+  if(s.status==='na')body='<div class="card">Die KI-Zusammenfassung ist in dieser Version nicht verfügbar.</div>';
+  else if(s.status==='error')body=`<div class="card">${esc(s.err||'Fehler')}</div><button class="btn" data-act="airetry">Nochmal versuchen</button>`;
+  else if(s.status==='empty')body='<div class="card empty">Noch keine Runden – da gibt es nix zu lästern.</div>';
+  else body=`<div class="card"><div id="aitext" class="aitext ${s.text?'':'aiwait'}">${s.text?esc(s.text):'Der Stammtisch-Reporter zählt nach und spitzt den Bleistift …'}</div></div>
+  ${s.status==='done'?`<button class="btn" data-act="airetry">Nochmal würfeln</button><button class="btn sec" data-act="aicopy">${s.copied?'Kopiert ✓':'Text kopieren'}</button>`:''}`;
+  return head+body+'</div></div>';
+}
+
+const PAL=['#2f7fc1','#e8832a','#2e9e4f','#d0453a','#8e55b5','#17a2a2','#8a8f94','#c9a312'];
+function chartSheet(s){
+  const g=game(),rs=g.rounds.filter(r=>r.type!=='skip');
+  const head=`<div class="overlay" data-act="closeov"><div class="sheet"><h3>Verlauf <button data-act="close">×</button></h3>`;
+  if(!rs.length)return head+`<div class="card empty">Noch keine Runden – das Diagramm erscheint nach der ersten Runde.</div></div></div>`;
+  const ser=g.players.map((_,i)=>{let a=0;const pts=[0];rs.forEach(r=>{a+=r.d[i]||0;pts.push(a)});return pts});
+  const hide=s.hide||[],vis=i=>!hide.includes(i);
+  let all=[0];ser.forEach((p,i)=>{if(vis(i))all.push(...p)});
+  let lo=Math.min(...all),hi=Math.max(...all);if(lo===hi)hi=lo+100;
+  const raw=(hi-lo)/4,mag=Math.pow(10,Math.floor(Math.log10(raw)));
+  const step=[1,2,5,10].map(m=>m*mag).find(x=>x>=raw);
+  lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+  const W=360,H=270,L=46,R=14,T=12,B=26,N=rs.length;
+  const X=k=>L+(W-L-R)*k/N,Y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+  const tick=v=>(v/100).toFixed(step%100===0?0:2).replace('.',',');
+  let grid='';
+  for(let v=lo;v<=hi+1e-9;v+=step)grid+=`<line class="${Math.abs(v)<1e-9?'zero':'ax'}" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tx" x="${L-6}" y="${Y(v)+3.5}" text-anchor="end">${tick(v)}</text>`;
+  const every=Math.ceil(N/8);let xt='';
+  for(let k=0;k<=N;k++)if(k%every===0||k===N)xt+=`<text class="tx" x="${X(k)}" y="${H-8}" text-anchor="middle">${k}</text>`;
+  const lines=g.players.map((_,i)=>{
+    if(!vis(i))return '';
+    const col=PAL[i%PAL.length],pts=ser[i];
+    return `<path d="${pts.map((v,k)=>(k?'L':'M')+X(k).toFixed(1)+' '+Y(v).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(N)}" cy="${Y(pts[N])}" r="4" fill="${col}"/>`;
+  }).join('');
+  const tot=totals(g);
+  const legend=g.players.map((p,i)=>`<div class="chip ${vis(i)?'':'hid'}" data-act="chartpl" data-i="${i}"><i style="background:${PAL[i%PAL.length]}"></i><span>${esc(p)}</span><b class="${cls(tot[i])}">${fmtS(tot[i])||'0,00'}</b></div>`).join('');
+  return head+`<div class="card"><h2>Stand in € nach Runde</h2>
+  <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Liniendiagramm des Spielverlaufs">${grid}${xt}${lines}</svg>
+  <div class="lg">${legend}</div><div class="hint">Namen antippen, um Linien aus- oder einzublenden.</div></div></div></div>`;
+}
+
+function peopleSheet(s){
+  const g=game(),seated=g.seats,gone=g.players.map((_,i)=>i).filter(i=>!seated.includes(i));
+  const chip=(i,on,a)=>`<div class="chip ${on?'on':''}" data-act="${a}" data-i="${i}">${esc(g.players[i])}</div>`;
+  if(s.kind==='join'){
+    if(seated.length>=6)return `<div class="overlay" data-act="closeov"><div class="sheet"><h3>Spieler aufnehmen <button data-act="close">×</button></h3><div class="card">Es sitzen schon 6 Spieler am Tisch. Zuerst muss jemand gehen.</div></div></div>`;
+    const after=s.after==null?seated[seated.length-1]:s.after;
+    return `<div class="overlay" data-act="closeov"><div class="sheet"><h3>Spieler aufnehmen <button data-act="close">×</button></h3>
+    <div class="card"><h2>Neuer Spieler</h2><input type="text" id="jn" placeholder="Name" value="${esc(s.name||'')}" autocomplete="off">
+    ${gone.length?`<label class="f">… oder früherer Spieler kehrt zurück</label><div class="chips">${gone.map(i=>chip(i,s.pick===i,'jpick')).join('')}</div>`:''}</div>
+    <div class="card"><h2>Sitzt rechts von … (nach)</h2><div class="chips">${seated.map(i=>chip(i,after===i,'jafter')).join('')}</div></div>
+    <button class="btn" data-act="dojoin">Aufnehmen</button></div></div>`;
+  }
+  return `<div class="overlay" data-act="closeov"><div class="sheet"><h3>Spieler geht <button data-act="close">×</button></h3>
+  <div class="card"><h2>Wer verlässt den Tisch?</h2><div class="chips">${seated.map(i=>chip(i,s.who===i,'lpick')).join('')}</div></div>
+  <div class="card"><h2>Ersatzspieler (optional)</h2><input type="text" id="ln" placeholder="Name – übernimmt den Platz" value="${esc(s.name||'')}" autocomplete="off">
+  <div class="hint">${seated.length<=4?'Bei 4 Spielern ist ein Ersatz nötig.':'Ohne Ersatz spielt ihr mit einem Spieler weniger.'} Der Stand der Gegangenen bleibt erhalten.</div></div>
+  <button class="btn" data-act="doleave" ${s.who==null?'disabled':''}>Verlässt den Tisch</button></div></div>`;
+}
+
+function settleHtml(){
+  const g=game(),t=totals(g);
+  if(!g.rounds.length)return '<div class="hint">Noch keine Runden.</div>';
+  // Ausgleich: wer an wen zahlt (greedy)
+  const cr=t.map((v,i)=>({i,v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const db_=t.map((v,i)=>({i,v:-v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const out=[];
+  let a=0,b=0;
+  while(a<db_.length&&b<cr.length){
+    const m=Math.min(db_[a].v,cr[b].v);
+    out.push(`<div style="padding:4px 0"><b>${esc(g.players[db_[a].i])}</b> zahlt <b>${fmt(m)}</b> an <b>${esc(g.players[cr[b].i])}</b></div>`);
+    db_[a].v-=m;cr[b].v-=m;
+    if(!db_[a].v)a++;if(!cr[b].v)b++;
+  }
+  return out.join('')||'<div class="hint">Alles ausgeglichen.</div>';
+}
+
+function newRound(g){
+  return{dealer:nextDealer(g),seats:[...g.seats],type:allowed(g)[0],player:null,partner:null,won:true,sch:'',lauf:0,mult:0,tout:false};
+}
+
+// ---------- Events ----------
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');
+  if(!el)return;
+  const a=el.dataset.act;
+  if(a==='closeov'&&e.target!==el)return;
+  const g=ui.gid?game():null,s=ui.sheet,r=s&&s.r;
+  const num=x=>parseInt(x,10);
+  switch(a){
+    case 'home':ui.view='home';ui.gid=null;ui.sheet=null;break;
+    case 'new':draft={names:['','','',''],dealer:0,name:'',tarif:{sau:20,solo:100,lauf:10,schneider:10,schwarz:10,ramsch:10},config:DEF_CFG()};ui.view='setup';break;
+    case 'open':ui.gid=el.dataset.id;ui.view='game';break;
+    case 'count':{syncDraft();const k=num(el.dataset.n);while(draft.names.length<k)draft.names.push('');draft.names.length=k;if(draft.dealer>=k)draft.dealer=0;break}
+    case 'dealer':syncDraft();draft.dealer=num(el.dataset.i);break;
+    case 'start':{
+      syncDraft();
+      const names=draft.names.map((x,i)=>x.trim()||'Spieler '+(i+1));
+      if(new Set(names.map(x=>x.toLowerCase())).size<names.length){ask('Bitte unterschiedliche Namen vergeben.','OK',null);return}
+      const ng={id:uid(),created:Date.now(),updated:Date.now(),name:draft.name.trim(),players:names,seats:names.map((_,i)=>i),log:[],repl:{},dealer0:draft.dealer,tarif:draft.tarif,config:draft.config,rounds:[]};
+      db.games.push(ng);save();ui.gid=ng.id;ui.view='game';break}
+    case 'round':ui.sheet={kind:'round',idx:null,r:newRound(g)};break;
+    case 'edit':{const k=num(el.dataset.k);if(g.rounds[k].type==='vergeben'||g.rounds[k].type==='skip'){askThen((g.rounds[k].type==='skip'?'Überspringen':'Vergeben-Runde')+' rückgängig machen?','Rückgängig',()=>{g.rounds.splice(k,1);g.updated=Date.now();save()});return}ui.sheet={kind:'round',idx:k,r:JSON.parse(JSON.stringify(g.rounds[k]))};break}
+    case 'menu':ui.sheet={kind:'menu'};break;
+    case 'vergeben':{
+      const dl=nextDealer(g),n=g.seats.length,amt=g.tarif.sau;
+      askThen(g.players[dl]+' hat sich vergeben und zahlt '+fmt(amt)+' an jeden der '+(n-1)+' anderen Spieler (insgesamt '+fmt(amt*(n-1))+'). Eintragen?','Eintragen',()=>{
+        const o={dealer:dl,seats:[...g.seats],type:'vergeben',player:dl,partner:null,won:false,sch:'',lauf:0,mult:0,tout:false};
+        o.d=deltas(g,o);g.rounds.push(o);g.updated=Date.now();save();
+      });
+      return}
+    case 'skip':{
+      const dl=nextDealer(g);
+      askThen('Niemand spielt: '+g.players[dl]+' gibt weiter an den nächsten Geber. Es wird nichts gewertet. Überspringen?','Überspringen',()=>{
+        g.rounds.push({dealer:dl,seats:[...g.seats],type:'skip',player:null,partner:null,won:false,sch:'',lauf:0,mult:0,tout:false,d:Array(g.players.length).fill(0)});
+        g.updated=Date.now();save();
+      });
+      return}
+    case 'cfgtype':{
+      if(ui.view==='setup')syncDraft();else if(ui.sheet)ui.sheet.t=readTarif();
+      const c=cfgTarget(),k=el.dataset.k;c.types[k]=!c.types[k];
+      if(!Object.values(c.types).some(Boolean))c.types[k]=true;
+      save();break}
+    case 'lmin':{
+      if(ui.view==='setup')syncDraft();else if(ui.sheet)ui.sheet.t=readTarif();
+      const c=cfgTarget();c[el.dataset.w==='1'?'lMinW':'lMin']=num(el.dataset.v);save();break}
+    case 'ai':
+      ui.sheet={kind:'ai',status:'loading',text:''};
+      if(!g.rounds.some(r=>r.type!=='skip')){ui.sheet.status='empty';break}
+      aiRun(g);return;
+    case 'airetry':aiRun(g);return;
+    case 'aicopy':
+      try{navigator.clipboard.writeText(s.text).then(()=>{s.copied=true;render()},()=>{})}catch(e){}
+      return;
+    case 'chart':ui.sheet={kind:'chart',hide:[]};break;
+    case 'chartpl':{const i=num(el.dataset.i),h=s.hide,k=h.indexOf(i);if(k<0)h.push(i);else h.splice(k,1);break}
+    case 'joinsheet':ui.sheet={kind:'join',pick:null,after:null,name:''};break;
+    case 'leavesheet':ui.sheet={kind:'leave',who:null,name:''};break;
+    case 'jpick':s.name=$('#jn').value;s.pick=s.pick===num(el.dataset.i)?null:num(el.dataset.i);break;
+    case 'jafter':s.name=$('#jn').value;s.after=num(el.dataset.i);break;
+    case 'lpick':s.name=$('#ln').value;s.who=num(el.dataset.i);break;
+    case 'dojoin':{
+      if(g.seats.length>=6){ask('Maximal 6 Spieler.','OK',null);return}
+      const nm=$('#jn').value.trim();let idx=s.pick;
+      if(nm){const ex=g.players.findIndex(p=>p.toLowerCase()===nm.toLowerCase());
+        if(ex>=0){if(g.seats.includes(ex)){ask('Dieser Spieler sitzt schon am Tisch.','OK',null);return}idx=ex}
+        else{g.players.push(nm);idx=g.players.length-1}}
+      if(idx==null){ask('Bitte einen Namen eingeben oder einen früheren Spieler wählen.','OK',null);return}
+      const pos=g.seats.indexOf(s.after==null?g.seats[g.seats.length-1]:s.after);
+      g.seats.splice(pos+1,0,idx);
+      g.log.push({at:g.rounds.length,text:g.players[idx]+' steigt ein'});
+      g.updated=Date.now();save();ui.sheet=null;break}
+    case 'doleave':{
+      if(s.who==null)return;
+      const nm=$('#ln').value.trim(),who=s.who,pos=g.seats.indexOf(who);
+      if(nm){
+        let idx=g.players.findIndex(p=>p.toLowerCase()===nm.toLowerCase());
+        if(idx>=0&&g.seats.includes(idx)){ask('Dieser Spieler sitzt schon am Tisch.','OK',null);return}
+        if(idx<0){g.players.push(nm);idx=g.players.length-1}
+        g.seats[pos]=idx;g.repl[who]=idx;
+        g.log.push({at:g.rounds.length,text:g.players[who]+' geht, '+g.players[idx]+' übernimmt den Platz'});
+      }else{
+        if(g.seats.length<=4){ask('Es müssen mindestens 4 Spieler am Tisch sitzen – bitte einen Ersatzspieler eintragen.','OK',null);return}
+        g.seats.splice(pos,1);
+        g.log.push({at:g.rounds.length,text:g.players[who]+' verlässt den Tisch'});
+      }
+      g.updated=Date.now();save();ui.sheet=null;break}
+    case 'close':case 'closeov':if(aiCtl){aiCtl.abort();aiCtl=null}ui.sheet=null;break;
+    case 'rtype':r.type=el.dataset.v;if(r.type!=='sau')r.partner=null;if(r.type==='sau'||r.type==='ramsch')r.tout=false;if(r.type==='ramsch'){r.lauf=0;r.sch='';r.won=true}break;
+    case 'rplayer':r.player=num(el.dataset.i);if(r.partner===r.player)r.partner=null;break;
+    case 'rpartner':r.partner=num(el.dataset.i);break;
+    case 'rwon':r.won=el.dataset.v==='1';break;
+    case 'rsch':r.sch=el.dataset.v;break;
+    case 'rtout':r.tout=!r.tout;if(r.tout)r.sch='';break;
+    case 'lauf':r.lauf=Math.max(0,Math.min(8,r.lauf+num(el.dataset.v)));break;
+    case 'mult':r.mult=Math.max(0,Math.min(6,r.mult+num(el.dataset.v)));break;
+    case 'saveround':{
+      const o={dealer:r.dealer,seats:r.seats,type:r.type,player:r.player,partner:r.type==='sau'?r.partner:null,won:r.won,sch:r.tout?'':r.sch,lauf:r.lauf,mult:r.mult,tout:!!r.tout,note:(r.note||'').trim()};
+      o.d=deltas(g,o);
+      if(s.idx!=null)g.rounds[s.idx]=o;else g.rounds.push(o);
+      g.updated=Date.now();save();ui.sheet=null;break}
+    case 'delround':{const idx=s.idx;askThen('Runde '+roundNo(g,idx)+' wirklich löschen?','Löschen',()=>{g.rounds.splice(idx,1);g.updated=Date.now();save();ui.sheet=null});return}
+    case 'savetarif':g.tarif=readTarif();save();ui.sheet=null;break;
+    case 'delgame':askThen('Dieses Spiel samt allen Runden löschen?','Löschen',()=>{db.games=db.games.filter(x=>x!==g);save();ui.sheet=null;ui.view='home';ui.gid=null});return;
+    case 'export':exportCsv(g);return;
+    case 'backup':backupExport();return;
+    case 'import':{const f=$('#bkfile');f.value='';f.click();return}
+    case 'democlear':askThen('Alle Demo-Spiele entfernen?','Entfernen',()=>{db.games=db.games.filter(x=>!x.demo);save()});return;
+  }
+  render();
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='bkfile'&&e.target.files&&e.target.files[0])backupImport(e.target.files[0]);
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='rnote'&&ui.sheet&&ui.sheet.r){ui.sheet.r.note=t.value;return}
+  if(t.id==='mname'){const g=game();g.name=t.value;save();return}
+  if(!t.classList||!t.classList.contains('pn'))return;
+  const i=+t.dataset.i,c=document.querySelector('.dchip[data-i="'+i+'"]');
+  if(c)c.textContent=t.value.trim()||'Spieler '+(i+1);
+});
+function syncDraft(){
+  document.querySelectorAll('.pn').forEach(i=>draft.names[+i.dataset.i]=i.value);
+  if($('#gname'))draft.name=$('#gname').value;
+  if($('#t_sau'))draft.tarif=readTarif();
+}
+render();
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+</script>
+</body>
+</html>
